@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مستشار الصيانة الذكي</title>
+    <style>
+        :root {
+            --glass-bg: rgba(255, 255, 255, 0.12);
+            --glass-border: rgba(255, 255, 255, 0.2);
+            --accent-color: #4facfe;
+            --secondary-accent: #00f2fe;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: radial-gradient(circle at top right, #1e3c72, #2a5298, #000);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            overflow: hidden;
+        }
+
+        .chat-container {
+            width: 95%;
+            max-width: 600px;
+            height: 85vh;
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 30px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.5);
+        }
+
+        .chat-header {
+            padding: 25px;
+            text-align: center;
+            background: rgba(255, 255, 255, 0.05);
+            border-bottom: 1px solid var(--glass-border);
+        }
+
+        .chat-header img {
+            width: 70px;
+            height: 70px;
+            border-radius: 20px;
+            box-shadow: 0 0 15px var(--accent-color);
+            margin-bottom: 10px;
+        }
+
+        .chat-box {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .message {
+            max-width: 85%;
+            padding: 15px;
+            border-radius: 18px;
+            font-size: 15px;
+            line-height: 1.6;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .bot-msg {
+            align-self: flex-start;
+            background: rgba(255, 255, 255, 0.15);
+            border: 1px solid var(--glass-border);
+        }
+
+        .user-msg {
+            align-self: flex-end;
+            background: linear-gradient(135deg, var(--accent-color), var(--secondary-accent));
+            color: #001a33;
+            font-weight: 600;
+        }
+
+        .input-area {
+            padding: 20px;
+            display: flex;
+            gap: 12px;
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        input {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid var(--glass-border);
+            border-radius: 15px;
+            padding: 15px;
+            color: white;
+            outline: none;
+            transition: 0.3s;
+        }
+
+        input:focus { border-color: var(--accent-color); background: rgba(255, 255, 255, 0.12); }
+
+        button {
+            background: linear-gradient(135deg, var(--accent-color), var(--secondary-accent));
+            border: none;
+            padding: 0 25px;
+            border-radius: 15px;
+            cursor: pointer;
+            font-weight: bold;
+            color: #001a33;
+        }
+
+        .chat-box::-webkit-scrollbar { width: 6px; }
+        .chat-box::-webkit-scrollbar-thumb { background: var(--glass-border); border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="chat-container">
+    <div class="chat-header">
+        <img src="https://cdn-icons-png.flaticon.com/512/4405/4405280.png" alt="Tech Support">
+        <h2 style="margin:0; font-size: 1.2rem;">مركز الصيانة التقني المتقدم</h2>
+        <small style="opacity: 0.7;">خبير الكمبيوتر والهواتف الذكية</small>
+    </div>
+
+    <div id="chatBox" class="chat-box">
+        <div class="message bot-msg">أهلاً بك في مركز الصيانة المتقدم. للبدء، مع من أتشرف بالحديث؟ (يرجى كتابة اسمك)</div>
+    </div>
+
+    <div class="input-area">
+        <input type="text" id="userInput" placeholder="اكتب ردك هنا...">
+        <button onclick="handleFlow()">إرسال</button>
+    </div>
+</div>
+
+<script>
+    const API_KEY = "AIzaSyB-or7A0_1LK_oWgqDm3qGIeeFRVuWEa5Q";
+    const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY}`;
+    
+    let userName = "";
+    let isAwaitingName = true;
+
+    async function handleFlow() {
+        const inputField = document.getElementById('userInput');
+        const userText = inputField.value.trim();
+        if (!userText) return;
+
+        appendMessage(userText, 'user-msg');
+        inputField.value = '';
+
+        if (isAwaitingName) {
+            userName = userText;
+            isAwaitingName = false;
+            setTimeout(() => {
+                appendMessage(`تشرفت بمعرفتك يا ${userName}! كيف يمكنني مساعدتك تقنياً اليوم؟ يمكنك سؤالي عن أعطال الشاشة، البطارية، اللوحة الأم، أو حتى تسريع الأجهزة.`, 'bot-msg');
+            }, 500);
+        } else {
+            await getAIResponse(userText);
+        }
+    }
+
+    async function getAIResponse(query) {
+        const loadingMsg = appendMessage('جاري تحليل العطل...', 'bot-msg');
+
+        try {
+            const systemPrompt = `
+                أنت خبير صيانة تقني محترف جداً. اسم المستخدم الذي تحادثه هو ${userName}.
+                تخصصك: صيانة الحاسوب (Desktop/Laptop) وصيانة الهواتف الذكية (Android/iOS).
+                تعليمات الرد:
+                1. خاطب المستخدم باسمه (${userName}) في بداية الرد أو خلاله.
+                2. قدم معلومات تقنية مفصلة (مثلاً: إذا سأل عن بطارية، اشرح دورة الشحن وتأثير الحرارة).
+                3. اشرح الحلول كخطوات عمل (1، 2، 3).
+                4. إذا كان العطل خطيراً، انصحه بالتوجه لمركز صيانة محترف.
+                5. اجعل أسلوبك ودوداً ومهنياً جداً باللغة العربية.
+            `;
+
+            const response = await fetch(API_URL, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    contents: [{
+                        parts: [{ text: systemPrompt + " سؤال المستخدم: " + query }]
+                    }]
+                })
+            });
+
+            const data = await response.json();
+            const botResponse = data.candidates[0].content.parts[0].text;
+            loadingMsg.innerText = botResponse;
+        } catch (error) {
+            loadingMsg.innerText = `عذراً يا ${userName}، واجهت مشكلة في الاتصال بالخادم.`;
+        }
+    }
+
+    function appendMessage(text, className) {
+        const chatBox = document.getElementById('chatBox');
+        const msgDiv = document.createElement('div');
+        msgDiv.className = `message ${className}`;
+        msgDiv.innerText = text;
+        chatBox.appendChild(msgDiv);
+        chatBox.scrollTop = chatBox.scrollHeight;
+        return msgDiv;
+    }
+
+    document.getElementById('userInput').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') handleFlow();
+    });
+</script>
+
+</body>
+</html>
